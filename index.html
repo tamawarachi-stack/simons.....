@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NELLA - THE SUPREME</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root { --bg: #000; --border: #262626; --text-gray: #a8a8a8; --ig-blue: #0095f6; }
+        body { background-color: var(--bg); color: #fff; font-family: -apple-system, sans-serif; margin: 0; overflow: hidden; }
+        
+        /* Layout Management */
+        .page { display: none; height: 100vh; width: 100vw; overflow-y: auto; padding-bottom: 60px; }
+        .page.active { display: block; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+
+        /* UI Components */
+        .ig-input { background: #121212; border: 1px solid var(--border); border-radius: 8px; padding: 10px; width: 100%; color: #fff; margin-bottom: 8px; }
+        .verified-badge { color: #3897f0; margin-left: 4px; font-size: 13px; }
+        
+        /* Chat UI */
+        .chat-bubble { max-width: 70%; padding: 8px 12px; border-radius: 18px; margin: 4px 0; font-size: 14px; }
+        .mine { background: var(--ig-blue); align-self: flex-end; border-bottom-right-radius: 4px; }
+        .theirs { background: #262626; align-self: flex-start; border-bottom-left-radius: 4px; }
+
+        /* Navigation */
+        .nav-bottom { position: fixed; bottom: 0; width: 100%; height: 50px; background: #000; border-top: 1px solid var(--border); display: flex; justify-content: space-around; items-center: center; z-index: 1000; }
+        
+        /* Post Image */
+        .post-img { width: 100%; aspect-ratio: 1/1; object-fit: cover; }
+        
+        /* Animations */
+        @keyframes heartPop { 0% { transform: scale(0); opacity: 0; } 50% { transform: scale(1.2); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+        .heart-ani { animation: heartPop 0.7s ease-out; }
+    </style>
+</head>
+<body class="no-scrollbar">
+
+    <div id="auth-page" class="page active flex flex-col items-center justify-center px-10">
+        <h1 class="text-6xl font-bold italic mb-10 tracking-tighter">NELLA</h1>
+        <div class="w-full max-w-xs space-y-3">
+            <input type="email" id="auth-email" placeholder="Email" class="ig-input">
+            <input type="password" id="auth-pass" placeholder="Password" class="ig-input">
+            <button onclick="handleAuth('login')" class="w-full bg-blue-500 font-bold py-2 rounded-lg">Log In</button>
+            <div class="text-center text-xs text-gray-500 mt-4">หรือ</div>
+            <button onclick="handleAuth('signup')" class="w-full border border-blue-500 text-blue-500 font-bold py-2 rounded-lg mt-2">Sign Up</button>
+        </div>
+        <div class="fixed bottom-5 right-5 w-2 h-2 opacity-0 cursor-pointer" onclick="showAdminPage()"></div>
+    </div>
+
+    <div id="feed-page" class="page">
+        <header class="flex justify-between items-center px-4 py-2 border-b border-zinc-900 sticky top-0 bg-black z-50">
+            <h1 class="text-2xl font-bold italic tracking-tighter">NELLA</h1>
+            <div class="flex gap-6 text-xl">
+                <i class="far fa-heart"></i>
+                <i class="fab fa-facebook-messenger" onclick="showPage('chat-list-page')"></i>
+            </div>
+        </header>
+        <div id="stories-container" class="flex gap-4 p-4 overflow-x-auto no-scrollbar border-b border-zinc-900">
+            </div>
+        <div id="posts-container" class="flex flex-col mb-10">
+            </div>
+    </div>
+
+    <div id="search-page" class="page p-1">
+        <div class="p-2 sticky top-0 bg-black z-50">
+            <input type="text" placeholder="Search" class="ig-input py-1 px-4">
+        </div>
+        <div class="grid grid-cols-3 gap-1" id="explore-grid">
+            </div>
+    </div>
+
+    <div id="chat-list-page" class="page">
+        <header class="p-4 flex items-center gap-4 border-b border-zinc-900">
+            <i class="fas fa-arrow-left text-xl" onclick="showPage('feed-page')"></i>
+            <h2 class="text-xl font-bold">Messages</h2>
+        </header>
+        <div id="user-list-chat" class="flex flex-col">
+            </div>
+    </div>
+
+    <div id="chat-room-page" class="page flex flex-col h-screen pb-0">
+        <header class="p-4 flex items-center gap-4 border-b border-zinc-900 sticky top-0 bg-black">
+            <i class="fas fa-arrow-left text-xl" onclick="showPage('chat-list-page')"></i>
+            <span id="chat-target-name" class="font-bold">Chat</span>
+        </header>
+        <div id="chat-messages" class="flex-1 flex flex-col p-4 overflow-y-auto no-scrollbar">
+            </div>
+        <div class="p-4 border-t border-zinc-900 bg-black flex gap-2">
+            <input type="text" id="chat-input" placeholder="Message..." class="ig-input mb-0 rounded-full px-4">
+            <button onclick="sendMessage()" class="text-blue-500 font-bold px-2">Send</button>
+        </div>
+    </div>
+
+    <div id="profile-page" class="page">
+        <header class="p-4 border-b border-zinc-900 flex justify-between">
+            <span id="profile-username" class="font-bold">username</span>
+            <i class="fas fa-sign-out-alt" onclick="firebase.auth().signOut()"></i>
+        </header>
+        <div class="p-4 flex items-center gap-10">
+            <div class="w-20 h-20 rounded-full bg-zinc-800 overflow-hidden">
+                <img id="my-pfp" src="https://via.placeholder.com/150">
+            </div>
+            <div class="flex gap-6 text-center">
+                <div><div class="font-bold">0</div><div class="text-xs">Posts</div></div>
+                <div><div class="font-bold">1.2M</div><div class="text-xs">Followers</div></div>
+            </div>
+        </div>
+        <div class="px-4 font-bold text-sm" id="profile-name">Nella User</div>
+        <div class="grid grid-cols-3 gap-1 mt-10" id="my-posts-grid"></div>
+    </div>
+
+    <nav class="nav-bottom" id="main-nav">
+        <i class="fas fa-home text-2xl" onclick="showPage('feed-page')"></i>
+        <i class="fas fa-search text-2xl" onclick="showPage('search-page')"></i>
+        <i class="far fa-plus-square text-2xl"></i>
+        <i class="far fa-heart text-2xl"></i>
+        <i class="far fa-user text-2xl" onclick="showPage('profile-page')"></i>
+    </nav>
+
+    <script>
+        // --- CONFIG (ต้องแก้ตรงนี้!) ---
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY",
+            authDomain: "YOUR_PROJECT.firebaseapp.com",
+            databaseURL: "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
+            projectId: "YOUR_PROJECT",
+            storageBucket: "YOUR_PROJECT.appspot.com",
+            messagingSenderId: "ID",
+            appId: "APP_ID"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.database();
+        const storage = firebase.storage();
+
+        let currentUser = null;
+        let currentChatPartner = null;
+
+        // --- Auth Logic ---
+        function handleAuth(type) {
+            const e = document.getElementById('auth-email').value;
+            const p = document.getElementById('auth-pass').value;
+            if(type === 'login') {
+                auth.signInWithEmailAndPassword(e, p).catch(a => alert(a.message));
+            } else {
+                auth.createUserWithEmailAndPassword(e, p).then(u => {
+                    db.ref('users/' + u.user.uid).set({ email: e, username: e.split('@')[0], pfp: 'https://i.pravatar.cc/150?u='+u.user.uid });
+                    u.user.sendEmailVerification();
+                    alert("สมัครแล้ว! เช็คอีเมลเพื่อยืนยันตัวตนด้วยครับ");
+                });
+            }
+        }
+
+        auth.onAuthStateChanged(user => {
+            if(user) {
+                currentUser = user;
+                showPage('feed-page');
+                loadFeed();
+                loadChatList();
+                document.getElementById('profile-username').innerText = user.email.split('@')[0];
+            } else {
+                showPage('auth-page');
+            }
+        });
+
+        // --- Navigation ---
+        function showPage(pageId) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+            const nav = document.getElementById('main-nav');
+            if(pageId === 'auth-page' || pageId === 'chat-room-page') nav.style.display = 'none';
+            else nav.style.display = 'flex';
+        }
+
+        // --- CHAT SYSTEM (REALTIME) ---
+        function openChat(uid, username) {
+            currentChatPartner = uid;
+            document.getElementById('chat-target-name').innerText = username;
+            showPage('chat-room-page');
+            loadMessages();
+        }
+
+        function sendMessage() {
+            const text = document.getElementById('chat-input').value;
+            if(!text) return;
+            const chatId = currentUser.uid < currentChatPartner ? currentUser.uid + currentChatPartner : currentChatPartner + currentUser.uid;
+            db.ref('chats/' + chatId).push({
+                sender: currentUser.uid,
+                text: text,
+                timestamp: Date.now()
+            });
+            document.getElementById('chat-input').value = '';
+        }
+
+        function loadMessages() {
+            const chatId = currentUser.uid < currentChatPartner ? currentUser.uid + currentChatPartner : currentChatPartner + currentUser.uid;
+            db.ref('chats/' + chatId).on('value', snap => {
+                const box = document.getElementById('chat-messages');
+                box.innerHTML = '';
+                snap.forEach(child => {
+                    const msg = child.val();
+                    const cls = msg.sender === currentUser.uid ? 'mine' : 'theirs';
+                    box.innerHTML += `<div class="chat-bubble ${cls}">${msg.text}</div>`;
+                });
+                box.scrollTop = box.scrollHeight;
+            });
+        }
+
+        function loadChatList() {
+            db.ref('users').once('value', snap => {
+                const list = document.getElementById('user-list-chat');
+                list.innerHTML = '';
+                snap.forEach(u => {
+                    if(u.key !== currentUser.uid) {
+                        list.innerHTML += `
+                        <div class="flex items-center gap-4 p-4 hover:bg-zinc-900" onclick="openChat('${u.key}', '${u.val().username}')">
+                            <img src="${u.val().pfp}" class="w-12 h-12 rounded-full">
+                            <span class="font-bold">${u.val().username}</span>
+                        </div>`;
+                    }
+                });
+            });
+        }
+
+        // --- Feed & Posts ---
+        function loadFeed() {
+            db.ref('posts').on('value', snap => {
+                const container = document.getElementById('posts-container');
+                container.innerHTML = '';
+                snap.forEach(p => {
+                    const post = p.val();
+                    container.innerHTML += `
+                    <div class="mb-4">
+                        <div class="p-3 flex items-center gap-2">
+                            <img src="${post.userPfp}" class="w-8 h-8 rounded-full">
+                            <span class="font-bold text-xs">${post.username}</span>
+                        </div>
+                        <img src="${post.image}" class="post-img" ondblclick="alert('Liked!')">
+                        <div class="p-3 text-sm">
+                            <span class="font-bold">${post.username}</span> ${post.caption}
+                        </div>
+                    </div>`;
+                });
+            });
+        }
+    </script>
+</body>
+</html>
+
